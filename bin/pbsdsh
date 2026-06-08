@@ -1,0 +1,46 @@
+#!/bin/sh
+
+# Compatibility wrapper for Intel MPI Hydra + Torque pbsdsh.
+# Hydra may call:
+#   pbsdsh -q -x host hydra_bstrap_proxy ...
+# but this Torque pbsdsh expects:
+#   pbsdsh -h host hydra_bstrap_proxy ...
+
+real_pbsdsh=/usr/local/bin/pbsdsh
+
+if [ ! -x "$real_pbsdsh" ]; then
+	  echo "pbsdsh wrapper: real pbsdsh not executable: $real_pbsdsh" >&2
+	    exit 127
+		fi
+
+		out_args=""
+
+		while [ "$#" -gt 0 ]; do
+			  case "$1" in
+			      -q)
+				        # Intel MPI Hydra may pass -q; this Torque pbsdsh does not support it.
+						      shift
+							        ;;
+									    -x)
+										      if [ "$#" -lt 2 ]; then
+												          echo "pbsdsh wrapper: -x requires a hostname" >&2
+														          exit 2
+																        fi
+																		      # Hydra: -x host
+																			        # Torque pbsdsh: -h host
+																					      out_args="$out_args -h $2"
+																						        shift 2
+																								      ;;
+																									      *)
+																										        # The remaining arguments are the remote command and its arguments.
+																												      break
+																													        ;;
+																															  esac
+																															  done
+
+																															  for arg in "$@"; do
+																																    escaped=$(printf "%s" "$arg" | sed "s/'/'\\\\''/g")
+																																	  out_args="$out_args '$escaped'"
+																																	  done
+
+																																	  eval "exec \"$real_pbsdsh\"$out_args"
